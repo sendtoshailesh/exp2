@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from jinja2 import Template
 from playwright.async_api import async_playwright
 
+MAX_CONTENT_CHARS = 4000  # Maximum characters of input file content sent to AI
+
 from agent_framework import (
     Executor,
     handler,
@@ -22,10 +24,6 @@ try:
     from azure.core.credentials import AzureKeyCredential
 except ImportError:
     print("Azure AI Inference SDK not found. Install azure-ai-inference.")
-
-# Tool Imports
-from jinja2 import Template
-from playwright.async_api import async_playwright
 
 # --- Tracing Configuration for AI Toolkit ---
 # This configures OpenTelemetry to send traces to the AI Toolkit extension in VS Code.
@@ -59,7 +57,7 @@ class RenderedDesign:
 def get_model_client():
     """
     Factory to get the AI model client.
-    Ensure AZURE_AI_INFERENCE_ENDPOINT and AZURE_AI_INFERENCE_KEY are set.
+    Ensure AZURE_AI_INFERENCE_ENDPOINT and AZURE_AI_INFERENCE_CREDENTIAL are set.
     """
     endpoint = os.environ.get("AZURE_AI_INFERENCE_ENDPOINT", "https://models.inference.ai.azure.com")
     key = os.environ.get("AZURE_AI_INFERENCE_CREDENTIAL", "")
@@ -91,21 +89,21 @@ class CreativeDirector(Executor):
         print(f"🎨 [Creative Director] Planning design for: {user_request[:50]}...")
         
         if not self.client:
-             print("⚠️ No AI Client available. Using mock data.")
-             # Fallback MOCK OUTPUT
-             plan = DesignSpec(
-                 title="Self-Improving Agents",
-                 layout_type="infographic",
-                 color_palette=["#0A1929", "#1976D2", "#00E676"],
-                 elements=[
-                     {"type": "header", "title": "Self-Improving Agents", "content": "Framework for growth"},
-                     {"type": "section", "title": "The Problem", "content": "Ad-hoc prompting doesn't scale. You need repository memory."},
-                     {"type": "section", "title": "The Solution", "content": "Use AGENTS.md for repo memory and Skills for reusable workflows."}
-                 ],
-                 assets_needed=["robot_icon.png", "brain_icon.png"]
-             )
-             await ctx.send_message(plan)
-             return
+            print("⚠️ No AI Client available. Using mock data.")
+            # Fallback MOCK OUTPUT
+            plan = DesignSpec(
+                title="Self-Improving Agents",
+                layout_type="infographic",
+                color_palette=["#0A1929", "#1976D2", "#00E676"],
+                elements=[
+                    {"type": "header", "title": "Self-Improving Agents", "content": "Framework for growth"},
+                    {"type": "section", "title": "The Problem", "content": "Ad-hoc prompting doesn't scale. You need repository memory."},
+                    {"type": "section", "title": "The Solution", "content": "Use AGENTS.md for repo memory and Skills for reusable workflows."}
+                ],
+                assets_needed=["robot_icon.png", "brain_icon.png"]
+            )
+            await ctx.send_message(plan)
+            return
 
         # Detailed System Prompt based on Spec
         system_prompt = """
@@ -147,7 +145,7 @@ class CreativeDirector(Executor):
             if "```json" in content:
                 content = content.replace("```json", "").replace("```", "")
             
-            data = json.loads(content)
+            data = json.loads(content.strip())
             
             plan = DesignSpec(
                 title=data.get("title", "Untitled"),
@@ -312,7 +310,7 @@ class LayoutEngine(Executor):
             browser = await p.chromium.launch()
             page = await browser.new_page(viewport={"width": 1080, "height": 1920})
             await page.set_content(html_out)
-            await page.screenshot(path=output_path)
+            await page.screenshot(path=abs_output_path)
             await browser.close()
             
         print(f"   -> Render complete.")
@@ -357,7 +355,7 @@ async def main():
         with open(input_file, "r") as f:
             file_content = f.read()
         print(f"📖 Reading content from {input_file}...")
-        user_request = f"Create a LinkedIn infographic based on this content:\n\n{file_content[:4000]}" # Limit context for safety
+        user_request = f"Create a LinkedIn infographic based on this content:\n\n{file_content[:MAX_CONTENT_CHARS]}"  # Limit context for safety
     else:
         user_request = "Create a LinkedIn infographic about Self-Improving Agents based on the text provided."
         print("⚠️ Input file not found. Using default prompt.")
