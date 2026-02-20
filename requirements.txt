@@ -1,0 +1,10 @@
+agent-framework-azure-ai
+agent-framework-core
+opentelemetry-exporter-otlp-proto-grpc
+openai
+playwright
+jinja2
+pillow
+azure-identity
+azure-ai-projects
+azure-ai-inference
